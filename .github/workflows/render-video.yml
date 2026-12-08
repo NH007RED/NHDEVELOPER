@@ -1,0 +1,43 @@
+name: Render NH Video AI MP4
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout video project
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg, Edge-TTS & Playwright Chromium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install --quiet edge-tts playwright requests
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Render Full HD MP4 with Hybrid Baby/Neural Voiceover
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NH_VIDEO_WIDTH: "1920"
+          NH_VIDEO_HEIGHT: "1080"
+          NH_VOICE_ID: "baby_leda"
+        run: |
+          python3 nh_cloud_render.py
+
+      - name: Upload Final Rendered MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: nh-video-mp4
+          path: dist/*.mp4
+          if-no-files-found: error
