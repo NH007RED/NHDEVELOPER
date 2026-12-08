@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "title": "Hook - 3 Hidden Android Features",
+    "text": "Kya aapko pata hai aapke Android phone mein 3 aise hidden features hain jo 99 percent log kabhi use nahi karte? Chaliye dekhte hain!",
+    "duration_hint": 7.5
+  },
+  {
+    "id": 2,
+    "title": "Feature 1 - Split Screen Multitasking",
+    "text": "Number one, Split Screen Mode! Ek saath YouTube dekho aur neeche WhatsApp ya Notes chalao — bilkul bina app switch kiye.",
+    "duration_hint": 7.5
+  },
+  {
+    "id": 3,
+    "title": "Feature 2 - Live Caption & Audio Control",
+    "text": "Number two, Live Caption! Kisi bhi English video ya reel ka real-time subtitle screen par dekh sakte ho, wo bhi bina internet ke.",
+    "duration_hint": 8.0
+  },
+  {
+    "id": 4,
+    "title": "Feature 3 - Private DNS Ad-Free Browsing",
+    "text": "Number three, Private D N S! Phone settings mein Private D N S on karke aap browsing ko aur fast aur clean bana sakte ho.",
+    "duration_hint": 8.0
+  },
+  {
+    "id": 5,
+    "title": "Outro - Follow NH Developer",
+    "text": "Inme se kaunsa feature aapko sabse zyada pasand aaya? Comment mein zaroor batana, aur aise hi smart tech videos ke liye N H Developer ko follow karo!",
+    "duration_hint": 8.5
+  }
+]

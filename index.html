@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3 Hidden Android Features You Should Use Today — NH DEVELOPER</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #stage {
+      width: 100vw;
+      height: 100vh;
+      object-fit: contain;
+      display: block;
+      background: #0A0D12;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (function () {
+      "use strict";
+
+      const W = 1920;
+      const H = 1080;
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d");
+
+      const PALETTE = {
+        bg: "#0A0D12",
+        bgDeep: "#06080C",
+        surface: "#121822",
+        surfaceAlt: "#17202E",
+        border: "rgba(255, 255, 255, 0.11)",
+        borderBright: "rgba(255, 255, 255, 0.22)",
+        white: "#FFFFFF",
+        muted: "#94A3B8",
+        dim: "#64748B",
+        terracotta: "#D97757",
+        terracottaBright: "#F29979",
+        teal: "#2DD4BF",
+        emerald: "#10B981",
+        sky: "#38BDF8",
+        danger: "#F43F5E"
+      };
+
+      const FONT_SANS = '"Inter", "SF Pro Display", "Segoe UI", "Roboto", system-ui, -apple-system, sans-serif';
+      const FONT_MONO = '"JetBrains Mono", "SF Mono", "Fira Code", "Consolas", monospace';
+
+      const DEFAULT_DURATIONS = [7.5, 7.5, 8.0, 8.0, 8.5];
+
+      const SCENE_DATA = [
+        {
+          id: 1,
+          tag: "HOOK",
+          label: "ANDROID SECRETS",
+          accent: PALETTE.terracotta,
+          chunks: [
+            { at: 0.0, text: "Kya aapko pata hai aapke Android phone mein 3 aise hidden features hain" },
+            { at: 0.52, text: "jo 99% log kabhi use nahi karte? Chaliye dekhte hain!" }
+          ]
+        },
+        {
+          id: 2,
+          tag: "FEATURE 01",
+          label: "SPLIT SCREEN MODE",
+          accent: PALETTE.terracotta,
+          chunks: [
+            { at: 0.0, text: "Number one, Split Screen Mode! Ek saath YouTube dekho" },
+            { at: 0.48, text: "aur neeche WhatsApp ya Notes chalao — bina app switch kiye." }
+          ]
+        },
+        {
+          id: 3,
+          tag: "FEATURE 02",
+          label: "LIVE CAPTION",
+          accent: PALETTE.teal,
+          chunks: [
+            { at: 0.0, text: "Number two, Live Caption! Kisi bhi English video ya reel ka" },
+            { at: 0.50, text: "real-time subtitle screen par dekho — wo bhi bina internet ke." }
+          ]
+        },
+        {
+          id: 4,
+          tag: "FEATURE 03",
+          label: "PRIVATE DNS",
+          accent: PALETTE.emerald,
+          chunks: [
+            { at: 0.0, text: "Number three, Private DNS! Phone settings mein Private DNS on karke" },
+            { at: 0.50, text: "aap browsing ko aur fast aur clean bana sakte ho." }
+          ]
+        },
+        {
+          id: 5,
+          tag: "OUTRO",
+          label: "NH DEVELOPER",
+          accent: PALETTE.terracotta,
+          chunks: [
+            { at: 0.0, text: "Inme se kaunsa feature aapko sabse zyada pasand aaya? Comment mein batana," },
+            { at: 0.52, text: "aur aise hi smart tech videos ke liye NH Developer ko follow karo!" }
+          ]
+        }
+      ];
+
+      // --- Math & Easing Helpers ---
+      function clamp(v, min, max) {
+        return v < min ? min : v > max ? max : v;
+      }
+      function clamp01(v) {
+        return v < 0 ? 0 : v > 1 ? 1 : v;
+      }
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+      function remap(v, inMin, inMax, outMin, outMax) {
+        return lerp(outMin, outMax, clamp01((v - inMin) / (inMax - inMin)));
+      }
+      function easeOutCubic(t) {
+        t = clamp01(t);
+        return 1 - Math.pow(1 - t, 3);
+      }
+      function easeInCubic(t) {
+        t = clamp01(t);
+        return t * t * t;
+      }
+      function easeInOutCubic(t) {
+        t = clamp01(t);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+      function easeOutExpo(t) {
+        t = clamp01(t);
+        return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+      }
+      function easeOutBack(t) {
+        t = clamp01(t);
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function seeded(i) {
+        const x = Math.sin(i * 127.1 + 311.7) * 43758.5453123;
+        return x - Math.floor(x);
+      }
+
+      // --- Canvas Drawing Primitives ---
+      function roundRectPath(x, y, w, h, r) {
+        const radius = Math.min(r, w * 0.5, h * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
+      function fillRoundRect(x, y, w, h, r, fillStyle, strokeStyle, lineWidth) {
+        roundRectPath(x, y, w, h, r);
+        if (fillStyle) {
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
+        }
+        if (strokeStyle) {
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth || 1.5;
+          ctx.stroke();
+        }
+      }
+
+      function drawStudioCard(x, y, w, h, r, accentColor, glowAlpha) {
+        ctx.save();
+        if (glowAlpha > 0) {
+          ctx.shadowColor = accentColor;
+          ctx.shadowBlur = 36 * glowAlpha;
+        } else {
+          ctx.shadowColor = "rgba(0,0,0,0.55)";
+          ctx.shadowBlur = 32;
+          ctx.shadowOffsetY = 14;
+        }
+        const grad = ctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, "rgba(22, 30, 44, 0.96)");
+        grad.addColorStop(1, "rgba(13, 18, 26, 0.98)");
+        fillRoundRect(x, y, w, h, r, grad, "rgba(255,255,255,0.12)", 1.5);
+        ctx.restore();
+
+        // Top specular rim
+        ctx.save();
+        roundRectPath(x, y, w, h, r);
+        ctx.clip();
+        const rim = ctx.createLinearGradient(x, y, x + w, y);
+        rim.addColorStop(0, "rgba(255,255,255,0)");
+        rim.addColorStop(0.5, "rgba(255,255,255,0.22)");
+        rim.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = rim;
+        ctx.fillRect(x, y, w, 2);
+        ctx.restore();
+      }
+
+      function drawPill(x, y, text, accentColor, bgAlpha) {
+        ctx.save();
+        ctx.font = "700 18px " + FONT_MONO;
+        const tw = ctx.measureText(text).width;
+        const pw = tw + 44;
+        const ph = 42;
+        fillRoundRect(
+          x,
+          y,
+          pw,
+          ph,
+          21,
+          bgAlpha || "rgba(255,255,255,0.06)",
+          accentColor,
+          1.5
+        );
+        ctx.fillStyle = accentColor;
+        ctx.beginPath();
+        ctx.arc(x + 20, y + ph / 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = PALETTE.white;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+        ctx.fillText(text, x + 34, y + ph / 2 + 1);
+        ctx.restore();
+        return pw;
+      }
+
+      function drawPhoneShell(x, y, w, h, glowColor, glowIntensity) {
+        ctx.save();
+        // Outer ambient glow
+        const rg = ctx.createRadialGradient(
+          x + w / 2,
+          y + h / 2,
+          w * 0.1,
+          x + w / 2,
+          y + h / 2,
+          w * 1.15
+        );
+        rg.addColorStop(0, glowColor);
+        rg.addColorStop(1, "rgba(10,13,18,0)");
+        ctx.globalAlpha = 0.25 * glowIntensity;
+        ctx.fillStyle = rg;
+        ctx.fillRect(x - w, y - h * 0.4, w * 3, h * 1.8);
+        ctx.globalAlpha = 1;
+
+        // Side hardware buttons
+        ctx.fillStyle = "#2A3446";
+        fillRoundRect(x + w - 2, y + h * 0.22, 6, 56, 3, "#334155");
+        fillRoundRect(x + w - 2, y + h * 0.34, 6, 92, 3, "#334155");
+
+        // Titanium Chassis
+        const frameGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+        frameGrad.addColorStop(0, "#334155");
+        frameGrad.addColorStop(0.5, "#1E293B");
+        frameGrad.addColorStop(1, "#0F172A");
+        ctx.shadowColor = "rgba(0,0,0,0.75)";
+        ctx.shadowBlur = 45;
+        ctx.shadowOffsetY = 20;
+        fillRoundRect(x, y, w, h, 44, frameGrad, "rgba(255,255,255,0.22)", 2);
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        // Inner Screen Bezel
+        const pad = 14;
+        fillRoundRect(
+          x + pad,
+          y + pad,
+          w - pad * 2,
+          h - pad * 2,
+          32,
+          "#080B10",
+          "rgba(255,255,255,0.08)",
+          1
+        );
+
+        // Punch-hole camera
+        ctx.fillStyle = "#0F172A";
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + pad + 20, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#1E293B";
+        ctx.beginPath();
+        ctx.arc(x + w / 2 - 1.5, y + pad + 18.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gesture home bar
+        fillRoundRect(x + w / 2 - 54, y + h - pad - 14, 108, 4.5, 2.25, "rgba(255,255,255,0.3)");
+        ctx.restore();
+
+        return {
+          sx: x + pad,
+          sy: y + pad,
+          sw: w - pad * 2,
+          sh: h - pad * 2
+        };
+      }
+
+      // --- Timing Resolution ---
+      function getDurations() {
+        const ext = window.__NH_DURATIONS;
+        if (Array.isArray(ext) && ext.length >= SCENE_DATA.length) {
+          return SCENE_DATA.map((_, idx) => {
+            const val = Number(ext[idx]);
+            return Number.isFinite(val) && val > 0.5 ? val : DEFAULT_DURATIONS[idx];
+          });
+        }
+        return DEFAULT_DURATIONS.slice();
+      }
+
+      function getTimeline(timeSec) {
+        const durs = getDurations();
+        const total = durs.reduce((a, b) => a + b, 0);
+        const t = clamp(timeSec, 0, Math.max(0.001, total - 0.0001));
+        let acc = 0;
+        for (let i = 0; i < durs.length; i++) {
+          const d = durs[i];
+          if (t < acc + d || i === durs.length - 1) {
+            const local = clamp(t - acc, 0, d);
+            return {
+              index: i,
+              localTime: local,
+              duration: d,
+              progress: clamp01(local / d),
+              totalDuration: total,
+              globalProgress: clamp01(t / total),
+              durations: durs
+            };
+          }
+          acc += d;
+        }
+        return {
+          index: 0,
+          localTime: 0,
+          duration: durs[0],
+          progress: 0,
+          totalDuration: total,
+          globalProgress: 0,
+          durations: durs
+        };
+      }
+
+      // --- Shared Studio Backdrop ---
+      function drawBackdrop(timeSec, accentColor, sceneIndex) {
+        // Base Deep Studio Fill
+        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+        bgGrad.addColorStop(0, "#0A0D12");
+        bgGrad.addColorStop(0.55, "#0D121A");
+        bgGrad.addColorStop(1, "#07090D");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Ambient Studio Glows (slow breathing drift)
+        const driftX = Math.sin(timeSec * 0.45 + sceneIndex) * 90;
+        const driftY = Math.cos(timeSec * 0.35 + sceneIndex) * 55;
+
+        const g1 = ctx.createRadialGradient(
+          W * 0.28 + driftX,
+          H * 0.38 + driftY,
+          20,
+          W * 0.28 + driftX,
+          H * 0.38 + driftY,
+          720
+        );
+        g1.addColorStop(0, accentColor);
+        g1.addColorStop(1, "rgba(10,13,18,0)");
+        ctx.save();
+        ctx.globalAlpha = 0.13;
+        ctx.fillStyle = g1;
+        ctx.fillRect(0, 0, W, H);
+
+        const g2 = ctx.createRadialGradient(
+          W * 0.78 - driftX * 0.7,
+          H * 0.62 - driftY * 0.6,
+          20,
+          W * 0.78 - driftX * 0.7,
+          H * 0.62 - driftY * 0.6,
+          640
+        );
+        g2.addColorStop(0, sceneIndex % 2 === 0 ? PALETTE.teal : PALETTE.terracotta);
+        g2.addColorStop(1, "rgba(10,13,18,0)");
+        ctx.globalAlpha = 0.09;
+        ctx.fillStyle = g2;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+
+        // Subtle Architectural Dot Grid
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.055)";
+        const spacing = 56;
+        const offsetX = (timeSec * 12) % spacing;
+        for (let gx = -spacing + offsetX; gx < W + spacing; gx += spacing) {
+          for (let gy = 48; gy < H; gy += spacing) {
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+          }
+        }
+        ctx.restore();
+
+        // Deterministic Ambient Floating Particles
+        ctx.save();
+        for (let i = 0; i < 26; i++) {
+          const baseX = seeded(i * 3 + 1) * W;
+          const baseY = seeded(i * 3 + 2) * H;
+          const speed = 10 + seeded(i * 3 + 3) * 18;
+          const px = (baseX + timeSec * speed * 0.35) % (W + 40) - 20;
+          const py = (baseY - timeSec * speed * 0.45 + H * 10) % (H + 40) - 20;
+          const rad = 1.5 + seeded(i * 7) * 2.5;
+          const alpha = 0.12 + 0.14 * Math.sin(timeSec * 1.6 + i);
+          ctx.fillStyle = i % 3 === 0 ? accentColor : "rgba(255,255,255,0.65)";
+          ctx.globalAlpha = Math.max(0.03, alpha);
+          ctx.beginPath();
+          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Subtle Vignette
+        const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.32, W / 2, H / 2, W * 0.72);
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, "rgba(0,0,0,0.48)");
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // --- Persistent Top HUD & Bottom Kinetic Subtitles ---
+      function drawHUD(tl, timeSec) {
+        const sc = SCENE_DATA[tl.index];
+
+        // Top Bar Left: Studio Brand Pill
+        ctx.save();
+        fillRoundRect(64, 42, 396, 44, 22, "rgba(18, 24, 34, 0.85)", "rgba(255,255,255,0.12)", 1.2);
+        const pulse = 0.55 + 0.45 * Math.sin(timeSec * 4.2);
+        ctx.fillStyle = sc.accent;
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.arc(90, 64, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.font = "800 16px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+        ctx.fillText("NH DEVELOPER", 108, 65);
+        ctx.fillStyle = PALETTE.dim;
+        ctx.fillText("//", 242, 65);
+        ctx.fillStyle = PALETTE.muted;
+        ctx.font = "600 15px " + FONT_MONO;
+        ctx.fillText("ANDROID STUDIO", 270, 65);
+
+        // Top Bar Right: Chapter Counter & Segmented Progress
+        const segW = 46;
+        const segGap = 8;
+        const totalSegW = SCENE_DATA.length * segW + (SCENE_DATA.length - 1) * segGap;
+        const rightBoxX = W - 64 - totalSegW - 110;
+
+        fillRoundRect(rightBoxX, 42, totalSegW + 110, 44, 22, "rgba(18, 24, 34, 0.85)", "rgba(255,255,255,0.12)", 1.2);
+        ctx.font = "700 16px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.fillText("0" + (tl.index + 1) + " / 05", rightBoxX + 22, 65);
+
+        const segStartX = rightBoxX + 94;
+        for (let i = 0; i < SCENE_DATA.length; i++) {
+          const sx = segStartX + i * (segW + segGap);
+          fillRoundRect(sx, 61, segW, 6, 3, "rgba(255,255,255,0.12)");
+          let fillRatio = 0;
+          if (i < tl.index) fillRatio = 1;
+          else if (i === tl.index) fillRatio = tl.progress;
+          if (fillRatio > 0) {
+            fillRoundRect(sx, 61, Math.max(6, segW * fillRatio), 6, 3, sc.accent);
+          }
+        }
+        ctx.restore();
+
+        // Bottom Kinetic Subtitle Bar
+        drawSubtitles(tl, sc);
+      }
+
+      function drawSubtitles(tl, sc) {
+        const chunks = sc.chunks;
+        let activeChunk = chunks[0];
+        let nextAt = 1.0;
+        for (let i = 0; i < chunks.length; i++) {
+          if (tl.progress >= chunks[i].at) {
+            activeChunk = chunks[i];
+            nextAt = i + 1 < chunks.length ? chunks[i + 1].at : 1.0;
+          }
+        }
+        const chunkProgress = clamp01((tl.progress - activeChunk.at) / Math.max(0.1, nextAt - activeChunk.at));
+        const words = activeChunk.text.split(" ");
+        const activeWordCount = Math.max(1, Math.ceil(chunkProgress * words.length));
+
+        ctx.save();
+        ctx.font = "600 28px " + FONT_SANS;
+        const spaceW = ctx.measureText(" ").width;
+        const wordWidths = words.map((w) => ctx.measureText(w).width);
+        const totalWordsWidth = wordWidths.reduce((a, b) => a + b, 0) + Math.max(0, words.length - 1) * spaceW;
+        const boxW = Math.min(1760, Math.max(640, totalWordsWidth + 110));
+        const boxH = 74;
+        const boxX = (W - boxW) / 2;
+        const boxY = H - 110;
+
+        // Subtle rise in on chunk start
+        const chunkAge = tl.progress - activeChunk.at;
+        const pop = easeOutCubic(clamp01(chunkAge * 12));
+        const yOff = (1 - pop) * 10;
+
+        ctx.globalAlpha = pop;
+        ctx.shadowColor = "rgba(0,0,0,0.6)";
+        ctx.shadowBlur = 24;
+        fillRoundRect(
+          boxX,
+          boxY + yOff,
+          boxW,
+          boxH,
+          18,
+          "rgba(12, 16, 24, 0.86)",
+          "rgba(255,255,255,0.14)",
+          1.5
+        );
+        ctx.shadowBlur = 0;
+
+        // Accent left bar inside subtitle pill
+        fillRoundRect(boxX + 14, boxY + yOff + 18, 4, boxH - 36, 2, sc.accent);
+
+        // Render words with progressive highlight
+        let cursorX = (W - totalWordsWidth) / 2 + 4;
+        const textY = boxY + yOff + boxH / 2 + 1;
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+
+        for (let w = 0; w < words.length; w++) {
+          const word = words[w];
+          const wWidth = wordWidths[w];
+          if (w < activeWordCount - 1) {
+            ctx.fillStyle = PALETTE.white;
+          } else if (w === activeWordCount - 1) {
+            ctx.fillStyle = sc.accent === PALETTE.emerald ? PALETTE.teal : PALETTE.terracottaBright;
+          } else {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+          }
+          ctx.fillText(word, cursorX, textY);
+          cursorX += wWidth + spaceW;
+        }
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // SCENE 1: HOOK — Kinetic Typography + Terracotta Pulse + 3D Vector Phone
+      // =========================================================================
+      function drawScene1(tl, timeSec) {
+        const lt = tl.localTime;
+        const p = tl.progress;
+
+        // Exit motion in final 0.3s
+        const exitT = easeInCubic(clamp01((lt - (tl.duration - 0.3)) / 0.3));
+        ctx.save();
+        ctx.globalAlpha = 1 - exitT;
+        ctx.translate(0, -exitT * 24);
+
+        // Left Column: Kinetic Typography
+        const leftX = 110;
+        const badgeIn = easeOutBack(clamp01(lt / 0.45));
+        ctx.save();
+        ctx.globalAlpha *= clamp01(badgeIn);
+        ctx.translate(0, (1 - badgeIn) * 30);
+        drawPill(leftX, 168, "99% USERS MISS THESE", PALETTE.terracotta, "rgba(217, 119, 87, 0.14)");
+        ctx.restore();
+
+        // Giant "3" + Headline Lines
+        const numIn = easeOutBack(clamp01((lt - 0.12) / 0.5));
+        ctx.save();
+        const numX = leftX;
+        const numY = 250;
+        ctx.translate(numX + 80, numY + 85);
+        ctx.scale(0.6 + 0.4 * numIn, 0.6 + 0.4 * numIn);
+        ctx.globalAlpha *= clamp01(numIn);
+
+        // Glowing "3" box
+        ctx.shadowColor = PALETTE.terracotta;
+        ctx.shadowBlur = 40;
+        const numGrad = ctx.createLinearGradient(-80, -85, 80, 85);
+        numGrad.addColorStop(0, PALETTE.terracottaBright);
+        numGrad.addColorStop(1, "#B85233");
+        fillRoundRect(-80, -85, 160, 170, 32, numGrad, "rgba(255,255,255,0.28)", 2);
+        ctx.shadowBlur = 0;
+
+        ctx.font = "900 112px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("3", 0, 6);
+        ctx.restore();
+
+        // Kinetic stacked words
+        const words = [
+          { text: "HIDDEN", color: PALETTE.white, delay: 0.20, y: 276 },
+          { text: "ANDROID", color: PALETTE.terracottaBright, delay: 0.34, y: 372 },
+          { text: "FEATURES", color: PALETTE.white, delay: 0.48, y: 472 }
+        ];
+        words.forEach((w, idx) => {
+          const wt = easeOutExpo(clamp01((lt - w.delay) / 0.55));
+          ctx.save();
+          ctx.globalAlpha *= clamp01(wt);
+          const xBase = idx < 2 ? leftX + 195 : leftX;
+          const slideX = (1 - wt) * -60;
+          ctx.font = "900 84px " + FONT_SANS;
+          ctx.fillStyle = w.color;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(w.text, xBase + slideX, w.y + (idx < 2 ? 22 : 16));
+          ctx.restore();
+        });
+
+        // Accent sweep underline under FEATURES
+        const lineW = 540 * easeOutExpo(clamp01((lt - 0.65) / 0.6));
+        if (lineW > 2) {
+          const lg = ctx.createLinearGradient(leftX, 0, leftX + 540, 0);
+          lg.addColorStop(0, PALETTE.terracotta);
+          lg.addColorStop(0.7, PALETTE.teal);
+          lg.addColorStop(1, "rgba(45, 212, 191, 0)");
+          fillRoundRect(leftX, 536, lineW, 6, 3, lg);
+        }
+
+        // Sub-copy & 3 Preview Chips
+        const subIn = easeOutCubic(clamp01((lt - 0.85) / 0.5));
+        ctx.save();
+        ctx.globalAlpha *= subIn;
+        ctx.font = "500 28px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Unlock built-in superpowers inside your phone today.", leftX, 586 + (1 - subIn) * 16);
+        ctx.restore();
+
+        const chips = [
+          { num: "01", title: "SPLIT SCREEN", accent: PALETTE.terracotta, delay: 1.25 },
+          { num: "02", title: "LIVE CAPTION", accent: PALETTE.teal, delay: 1.65 },
+          { num: "03", title: "PRIVATE DNS", accent: PALETTE.emerald, delay: 2.05 }
+        ];
+        chips.forEach((c, idx) => {
+          const ct = easeOutBack(clamp01((lt - c.delay) / 0.5));
+          const cx = leftX + idx * 270;
+          const cy = 656 + (1 - ct) * 40;
+          ctx.save();
+          ctx.globalAlpha *= clamp01(ct);
+          drawStudioCard(cx, cy, 248, 120, 20, c.accent, 0.25);
+          ctx.font = "800 18px " + FONT_MONO;
+          ctx.fillStyle = c.accent;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(c.num, cx + 22, cy + 36);
+          ctx.font = "700 22px " + FONT_SANS;
+          ctx.fillStyle = PALETTE.white;
+          ctx.fillText(c.title, cx + 22, cy + 78);
+          ctx.restore();
+        });
+
+        // Right Column: Sleek 3D-Perspective Vector Smartphone
+        const phoneIn = easeOutExpo(clamp01((lt - 0.25) / 0.8));
+        const phoneFloat = Math.sin(timeSec * 2.1) * 10;
+        const px = 1220 + (1 - phoneIn) * 180;
+        const py = 154 + phoneFloat;
+        const pw = 390;
+        const ph = 720;
+
+        ctx.save();
+        ctx.globalAlpha *= phoneIn;
+
+        // Concentric Terracotta Pulse Rings Behind Phone
+        for (let r = 0; r < 3; r++) {
+          const ringPhase = ((timeSec * 0.55 + r * 0.33) % 1);
+          const ringRad = 180 + ringPhase * 220;
+          ctx.strokeStyle = PALETTE.terracotta;
+          ctx.lineWidth = 2.5;
+          ctx.globalAlpha = phoneIn * (1 - ringPhase) * 0.45;
+          ctx.beginPath();
+          ctx.arc(px + pw / 2, py + ph / 2, ringRad, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = phoneIn * (1 - exitT);
+
+        // 3D Subtle Isometric Shadow Edge
+        fillRoundRect(px + 18, py + 12, pw, ph, 46, "rgba(217,119,87,0.16)", "rgba(217,119,87,0.35)", 1.5);
+        const scr = drawPhoneShell(px, py, pw, ph, PALETTE.terracotta, 1.3);
+
+        // Phone Screen Contents: Unlocking Vault Graphic
+        ctx.save();
+        roundRectPath(scr.sx, scr.sy, scr.sw, scr.sh, 32);
+        ctx.clip();
+
+        // Screen gradient
+        const sg = ctx.createLinearGradient(scr.sx, scr.sy, scr.sx, scr.sy + scr.sh);
+        sg.addColorStop(0, "#141B29");
+        sg.addColorStop(1, "#090C12");
+        ctx.fillStyle = sg;
+        ctx.fillRect(scr.sx, scr.sy, scr.sw, scr.sh);
+
+        // Animated rotating tech arc inside screen
+        const cx = scr.sx + scr.sw / 2;
+        const cy = scr.sy + scr.sh * 0.44;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(timeSec * 0.8);
+        ctx.strokeStyle = PALETTE.terracotta;
+        ctx.lineWidth = 4;
+        ctx.setLineDash([42, 20]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 108, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(-timeSec * 1.4);
+        ctx.strokeStyle = PALETTE.teal;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([18, 14]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 82, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Vector Padlock unlocking animation inside center ring
+        const unlockProg = easeOutBack(clamp01((lt - 1.5) / 0.8));
+        const shackleLift = unlockProg * 14;
+        ctx.save();
+        ctx.translate(cx, cy);
+        // Shackle
+        ctx.strokeStyle = unlockProg > 0.5 ? PALETTE.teal : PALETTE.terracottaBright;
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(0, -14 - shackleLift, 20, Math.PI, 0);
+        ctx.lineTo(20, -4 - shackleLift * 0.4);
+        ctx.stroke();
+        // Lock body
+        fillRoundRect(-30, -4, 60, 48, 12, PALETTE.terracotta, "rgba(255,255,255,0.4)", 1.5);
+        ctx.fillStyle = PALETTE.white;
+        ctx.beginPath();
+        ctx.arc(0, 17, 6, 0, Math.PI * 2);
+        ctx.fill();
+        fillRoundRect(-2.5, 20, 5, 12, 2, PALETTE.white);
+        ctx.restore();
+
+        // Bottom UI bars on screen
+        ctx.font = "700 18px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.teal;
+        ctx.textAlign = "center";
+        ctx.fillText(unlockProg > 0.5 ? "HIDDEN MODES UNLOCKED" : "SCANNING ANDROID OS...", cx, cy + 150);
+
+        // Mini progress bar inside phone
+        fillRoundRect(cx - 105, cy + 180, 210, 8, 4, "rgba(255,255,255,0.1)");
+        fillRoundRect(cx - 105, cy + 180, 210 * clamp01(p * 1.4), 8, 4, PALETTE.terracotta);
+
+        ctx.restore();
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // SCENE 2: FEATURE 1 — Split Screen Multitasking
+      // =========================================================================
+      function drawScene2(tl, timeSec) {
+        const lt = tl.localTime;
+        const enter = easeOutCubic(clamp01(lt / 0.45));
+        const exitT = easeInCubic(clamp01((lt - (tl.duration - 0.3)) / 0.3));
+
+        ctx.save();
+        ctx.globalAlpha = enter * (1 - exitT);
+
+        // Left Column Header
+        const leftX = 110;
+        drawPill(leftX, 168, "FEATURE 01  //  MULTITASKING", PALETTE.terracotta, "rgba(217,119,87,0.14)");
+
+        const hIn = easeOutExpo(clamp01((lt - 0.1) / 0.55));
+        ctx.save();
+        ctx.globalAlpha *= hIn;
+        ctx.font = "900 78px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Split Screen", leftX + (1 - hIn) * -40, 276);
+        ctx.fillStyle = PALETTE.terracottaBright;
+        ctx.fillText("Mode", leftX + (1 - hIn) * -40, 362);
+        ctx.restore();
+
+        const descIn = easeOutCubic(clamp01((lt - 0.35) / 0.5));
+        ctx.save();
+        ctx.globalAlpha *= descIn;
+        ctx.font = "500 28px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.textAlign = "left";
+        ctx.fillText("Run two apps simultaneously on one screen.", leftX, 444);
+        ctx.fillText("Zero switching. Full productivity.", leftX, 486);
+        ctx.restore();
+
+        // Callout Cards on Left
+        const callouts = [
+          { title: "TOP HALF", desc: "Stream YouTube or lectures smoothly", color: PALETTE.terracotta, delay: 1.0, y: 560 },
+          { title: "BOTTOM HALF", desc: "Reply on WhatsApp or jot down Notes", color: PALETTE.teal, delay: 1.5, y: 695 }
+        ];
+        callouts.forEach((c) => {
+          const ct = easeOutBack(clamp01((lt - c.delay) / 0.55));
+          ctx.save();
+          ctx.globalAlpha *= clamp01(ct);
+          const cy = c.y + (1 - ct) * 28;
+          drawStudioCard(leftX, cy, 560, 108, 20, c.color, 0.25);
+          fillRoundRect(leftX + 20, cy + 24, 6, 60, 3, c.color);
+          ctx.font = "800 18px " + FONT_MONO;
+          ctx.fillStyle = c.color;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(c.title, leftX + 44, cy + 38);
+          ctx.font = "600 24px " + FONT_SANS;
+          ctx.fillStyle = PALETTE.white;
+          ctx.fillText(c.desc, leftX + 44, cy + 74);
+          ctx.restore();
+        });
+
+        // Right/Center Interactive Vector Phone Splitting into Two Glowing Cards
+        const splitProg = easeOutBack(clamp01((lt - 0.85) / 0.9));
+        const phoneX = 1040;
+        const phoneY = 140;
+        const phoneW = 470;
+        const phoneH = 760;
+
+        // Draw phone frame behind split cards (fades subtly as cards pop apart)
+        ctx.save();
+        const scr = drawPhoneShell(phoneX, phoneY, phoneW, phoneH, PALETTE.terracotta, 0.9);
+        ctx.restore();
+
+        // Split gap grows from 0 to 34px, and cards expand slightly outward for dramatic 3D pop
+        const splitGap = 28 * splitProg;
+        const popExpand = 26 * splitProg;
+        const cardX = scr.sx - popExpand;
+        const cardW = scr.sw + popExpand * 2;
+        const halfH = (scr.sh - splitGap) / 2 - 12;
+
+        // --- TOP APP CARD: YouTube Video Player ---
+        const topY = scr.sy + 12 - splitProg * 14;
+        ctx.save();
+        drawStudioCard(cardX, topY, cardW, halfH, 24, PALETTE.terracotta, 0.45 * splitProg);
+
+        // Video Player Thumbnail Area
+        const vidX = cardX + 20;
+        const vidY = topY + 20;
+        const vidW = cardW - 40;
+        const vidH = halfH - 104;
+        const vidGrad = ctx.createLinearGradient(vidX, vidY, vidX + vidW, vidY + vidH);
+        vidGrad.addColorStop(0, "#2A161B");
+        vidGrad.addColorStop(1, "#141A26");
+        fillRoundRect(vidX, vidY, vidW, vidH, 16, vidGrad, "rgba(217,119,87,0.4)", 1.5);
+
+        // Live badge
+        fillRoundRect(vidX + 16, vidY + 16, 114, 30, 15, "rgba(217,119,87,0.9)");
+        ctx.font = "800 14px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("YOUTUBE", vidX + 73, vidY + 32);
+
+        // Vector Play Button
+        const playPulse = 1 + 0.06 * Math.sin(timeSec * 4.0);
+        ctx.save();
+        ctx.translate(vidX + vidW / 2, vidY + vidH / 2);
+        ctx.scale(playPulse, playPulse);
+        fillRoundRect(-44, -30, 88, 60, 18, PALETTE.terracotta, "rgba(255,255,255,0.35)", 1.5);
+        ctx.fillStyle = PALETTE.white;
+        ctx.beginPath();
+        ctx.moveTo(-10, -14);
+        ctx.lineTo(18, 0);
+        ctx.lineTo(-10, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Video Scrubber Bar
+        const scrubProg = (lt * 0.18) % 1;
+        fillRoundRect(vidX + 18, vidY + vidH - 22, vidW - 36, 6, 3, "rgba(255,255,255,0.18)");
+        fillRoundRect(vidX + 18, vidY + vidH - 22, (vidW - 36) * scrubProg, 6, 3, PALETTE.terracottaBright);
+
+        // Video Title Lines
+        ctx.font = "700 22px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.fillText("Tech Breakdown 4K", vidX + 6, topY + halfH - 52);
+        ctx.font = "500 16px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.fillText("PLAYING IN TOP WINDOW", vidX + 6, topY + halfH - 24);
+        ctx.restore();
+
+        // --- CENTER SPLIT HANDLE ---
+        const handleY = topY + halfH + splitGap / 2 + 7;
+        ctx.save();
+        ctx.globalAlpha *= clamp01(splitProg * 1.4);
+        fillRoundRect(cardX + cardW / 2 - 58, handleY - 5, 116, 10, 5, PALETTE.terracottaBright);
+        // Up/Down arrows on divider
+        ctx.strokeStyle = PALETTE.white;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cardX + cardW / 2 - 90, handleY);
+        ctx.lineTo(cardX + cardW / 2 - 70, handleY);
+        ctx.moveTo(cardX + cardW / 2 + 70, handleY);
+        ctx.lineTo(cardX + cardW / 2 + 90, handleY);
+        ctx.stroke();
+        ctx.restore();
+
+        // --- BOTTOM APP CARD: WhatsApp / Notes ---
+        const botY = scr.sy + halfH + splitGap + 12 + splitProg * 14;
+        ctx.save();
+        drawStudioCard(cardX, botY, cardW, halfH, 24, PALETTE.teal, 0.45 * splitProg);
+
+        // Header bar
+        fillRoundRect(cardX + 20, botY + 18, cardW - 40, 48, 12, "rgba(45, 212, 191, 0.12)", "rgba(45, 212, 191, 0.35)", 1);
+        ctx.fillStyle = PALETTE.teal;
+        ctx.beginPath();
+        ctx.arc(cardX + 46, botY + 42, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "800 17px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("WHATSAPP  /  NOTES", cardX + 68, botY + 43);
+
+        // Animated Chat Bubbles / Notes
+        const msgs = [
+          { who: "other", text: "Video link bhejna bhai!", delay: 1.3 },
+          { who: "me", text: "Check karo, saath me notes bhi ready hain.", delay: 2.2 },
+          { who: "note", text: "Key Point: Split Screen saves 2x time", delay: 3.1 }
+        ];
+        msgs.forEach((m, idx) => {
+          const mt = easeOutBack(clamp01((lt - m.delay) / 0.5));
+          if (mt <= 0) return;
+          ctx.save();
+          ctx.globalAlpha *= clamp01(mt);
+          const my = botY + 86 + idx * 78 + (1 - mt) * 16;
+          if (m.who === "other") {
+            fillRoundRect(cardX + 24, my, 320, 56, 16, "#1E293B", "rgba(255,255,255,0.1)", 1);
+            ctx.font = "600 20px " + FONT_SANS;
+            ctx.fillStyle = PALETTE.white;
+            ctx.fillText(m.text, cardX + 42, my + 29);
+          } else if (m.who === "me") {
+            fillRoundRect(cardX + cardW - 420, my, 396, 56, 16, "rgba(45, 212, 191, 0.2)", "rgba(45, 212, 191, 0.45)", 1);
+            ctx.font = "600 18px " + FONT_SANS;
+            ctx.fillStyle = PALETTE.white;
+            ctx.fillText(m.text, cardX + cardW - 402, my + 29);
+          } else {
+            fillRoundRect(cardX + 24, my, cardW - 48, 58, 14, "rgba(217, 119, 87, 0.14)", "rgba(217, 119, 87, 0.4)", 1);
+            fillRoundRect(cardX + 38, my + 16, 26, 26, 6, PALETTE.terracotta);
+            ctx.strokeStyle = PALETTE.white;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(cardX + 44, my + 29);
+            ctx.lineTo(cardX + 49, my + 34);
+            ctx.lineTo(cardX + 58, my + 23);
+            ctx.stroke();
+            ctx.font = "600 19px " + FONT_SANS;
+            ctx.fillStyle = PALETTE.white;
+            ctx.fillText(m.text, cardX + 78, my + 30);
+          }
+          ctx.restore();
+        });
+        ctx.restore();
+
+        // Clean Leader Callouts on the Right Side
+        const leaderProg = easeOutCubic(clamp01((lt - 1.6) / 0.6));
+        if (leaderProg > 0.02) {
+          ctx.save();
+          ctx.globalAlpha *= leaderProg;
+          // Top Leader
+          const lx1 = cardX + cardW + 8;
+          const ly1 = topY + 120;
+          ctx.strokeStyle = PALETTE.terracottaBright;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(lx1, ly1);
+          ctx.lineTo(lx1 + 64 * leaderProg, ly1);
+          ctx.stroke();
+          if (leaderProg > 0.6) {
+            drawPill(lx1 + 74, ly1 - 21, "APP 1: VIDEO", PALETTE.terracottaBright, "rgba(217,119,87,0.16)");
+          }
+
+          // Bottom Leader
+          const ly2 = botY + 140;
+          ctx.strokeStyle = PALETTE.teal;
+          ctx.beginPath();
+          ctx.moveTo(lx1, ly2);
+          ctx.lineTo(lx1 + 64 * leaderProg, ly2);
+          ctx.stroke();
+          if (leaderProg > 0.6) {
+            drawPill(lx1 + 74, ly2 - 21, "APP 2: CHAT", PALETTE.teal, "rgba(45,212,191,0.16)");
+          }
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // SCENE 3: FEATURE 2 — Live Caption & Offline Real-Time Subtitles
+      // =========================================================================
+      function drawScene3(tl, timeSec) {
+        const lt = tl.localTime;
+        const enter = easeOutCubic(clamp01(lt / 0.45));
+        const exitT = easeInCubic(clamp01((lt - (tl.duration - 0.3)) / 0.3));
+
+        ctx.save();
+        ctx.globalAlpha = enter * (1 - exitT);
+
+        // Top Header Centered-Left
+        const leftX = 110;
+        drawPill(leftX, 168, "FEATURE 02  //  ON-DEVICE AI", PALETTE.teal, "rgba(45,212,191,0.14)");
+
+        const hIn = easeOutExpo(clamp01((lt - 0.1) / 0.55));
+        ctx.save();
+        ctx.globalAlpha *= hIn;
+        ctx.font = "900 78px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Live Caption", leftX + (1 - hIn) * -40, 276);
+        ctx.restore();
+
+        // Offline Badge Card on Left
+        const offIn = easeOutBack(clamp01((lt - 0.4) / 0.55));
+        ctx.save();
+        ctx.globalAlpha *= clamp01(offIn);
+        const offY = 352 + (1 - offIn) * 24;
+        drawStudioCard(leftX, offY, 540, 196, 24, PALETTE.teal, 0.35);
+
+        // Vector Wi-Fi Off Icon (pure paths, zero emoji)
+        const wx = leftX + 68;
+        const wy = offY + 98;
+        ctx.strokeStyle = PALETTE.teal;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        for (let a = 1; a <= 3; a++) {
+          ctx.beginPath();
+          ctx.arc(wx, wy + 16, a * 13, -Math.PI * 0.8, -Math.PI * 0.2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = PALETTE.teal;
+        ctx.beginPath();
+        ctx.arc(wx, wy + 16, 4, 0, Math.PI * 2);
+        ctx.fill();
+        // Slash line through Wi-Fi
+        ctx.strokeStyle = PALETTE.terracottaBright;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(wx - 28, wy + 20);
+        ctx.lineTo(wx + 28, wy - 24);
+        ctx.stroke();
+
+        ctx.font = "800 26px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Works 100% Offline", leftX + 128, offY + 66);
+        ctx.font = "500 21px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.fillText("Zero internet or mobile data needed.", leftX + 128, offY + 106);
+        ctx.fillText("Processed instantly on your phone.", leftX + 128, offY + 138);
+        ctx.restore();
+
+        // Volume / Live Caption Toggle Pill Animation on Left Bottom
+        const togIn = easeOutCubic(clamp01((lt - 0.9) / 0.5));
+        const toggleOn = clamp01((lt - 1.35) / 0.45);
+        ctx.save();
+        ctx.globalAlpha *= togIn;
+        drawStudioCard(leftX, 586, 540, 114, 22, PALETTE.terracotta, 0.2);
+        ctx.font = "700 24px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Auto-Generate Captions", leftX + 34, 643);
+
+        // Toggle switch
+        const swX = leftX + 416;
+        const swY = 621;
+        fillRoundRect(swX, swY, 88, 44, 22, toggleOn > 0.5 ? PALETTE.teal : "#334155");
+        const knobX = lerp(swX + 22, swX + 66, easeOutBack(toggleOn));
+        ctx.fillStyle = PALETTE.white;
+        ctx.beginPath();
+        ctx.arc(knobX, swY + 22, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Right Studio Area: Audio Waveform Studio Card -> Flow Stream -> Live Subtitle Card
+        const cardX = 720;
+        const cardW = 1090;
+
+        // Top Waveform Card
+        const wfIn = easeOutExpo(clamp01((lt - 0.25) / 0.65));
+        ctx.save();
+        ctx.globalAlpha *= wfIn;
+        const wfY = 168 + (1 - wfIn) * 30;
+        drawStudioCard(cardX, wfY, cardW, 290, 28, PALETTE.terracotta, 0.35);
+
+        // Card Top Metadata
+        ctx.font = "700 17px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.terracottaBright;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("ENGLISH AUDIO STREAM  //  REEL_04.MP4", cardX + 36, wfY + 42);
+
+        // Vector Speaker Icon
+        const spX = cardX + 56;
+        const spY = wfY + 160;
+        ctx.fillStyle = PALETTE.white;
+        ctx.beginPath();
+        ctx.moveTo(spX - 18, spY - 10);
+        ctx.lineTo(spX - 6, spY - 10);
+        ctx.lineTo(spX + 10, spY - 24);
+        ctx.lineTo(spX + 10, spY + 24);
+        ctx.lineTo(spX - 6, spY + 10);
+        ctx.lineTo(spX - 18, spY + 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.teal;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        for (let r = 1; r <= 2; r++) {
+          ctx.beginPath();
+          ctx.arc(spX + 14, spY, r * 12, -0.7, 0.7);
+          ctx.stroke();
+        }
+
+        // 36 Crisp Animated Audio Waveform Bars
+        const numBars = 36;
+        const barStartX = cardX + 132;
+        const barSpan = cardW - 180;
+        const barStep = barSpan / numBars;
+        const barGrad = ctx.createLinearGradient(barStartX, 0, barStartX + barSpan, 0);
+        barGrad.addColorStop(0, PALETTE.terracottaBright);
+        barGrad.addColorStop(0.5, PALETTE.teal);
+        barGrad.addColorStop(1, PALETTE.sky);
+
+        for (let b = 0; b < numBars; b++) {
+          const wave1 = Math.sin(timeSec * 6.5 + b * 0.42);
+          const wave2 = Math.cos(timeSec * 4.2 - b * 0.28);
+          const env = Math.sin((b / (numBars - 1)) * Math.PI);
+          const barH = 22 + (0.5 + 0.5 * (wave1 * 0.6 + wave2 * 0.4)) * 128 * (0.35 + 0.65 * env);
+          const bx = barStartX + b * barStep;
+          const by = spY - barH / 2;
+          fillRoundRect(bx, by, 12, barH, 6, barGrad);
+        }
+        ctx.restore();
+
+        // Flowing Signal Connector Dots (Waveform -> Subtitle Box)
+        const connX = cardX + cardW / 2;
+        ctx.save();
+        for (let d = 0; d < 6; d++) {
+          const phase = (timeSec * 1.4 + d / 6) % 1;
+          const dy = lerp(474, 548, phase);
+          ctx.fillStyle = PALETTE.teal;
+          ctx.globalAlpha = enter * (1 - exitT) * Math.sin(phase * Math.PI);
+          ctx.beginPath();
+          ctx.arc(connX, dy, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Bottom Live Subtitle Output Box
+        const boxIn = easeOutBack(clamp01((lt - 0.65) / 0.65));
+        ctx.save();
+        ctx.globalAlpha *= clamp01(boxIn);
+        const boxY = 556 + (1 - boxIn) * 30;
+        drawStudioCard(cardX, boxY, cardW, 270, 28, PALETTE.teal, 0.55);
+
+        // Header bar inside subtitle card
+        fillRoundRect(cardX + 36, boxY + 28, 224, 34, 17, "rgba(45,212,191,0.16)", PALETTE.teal, 1);
+        ctx.fillStyle = PALETTE.teal;
+        ctx.beginPath();
+        ctx.arc(cardX + 56, boxY + 45, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "800 14px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("LIVE CAPTION ACTIVE", cardX + 70, boxY + 46);
+
+        ctx.font = "600 15px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.textAlign = "right";
+        ctx.fillText("LATENCY < 40MS", cardX + cardW - 36, boxY + 46);
+
+        // Real-Time Typing English Subtitles Inside Card
+        const engLine1 = "Android's built-in Live Caption transcribes";
+        const engLine2 = "every word in real time — even in Airplane Mode.";
+        const typeProg = clamp01((lt - 1.1) / 4.2);
+        const totalChars = engLine1.length + engLine2.length;
+        const shownChars = Math.floor(typeProg * totalChars);
+
+        const s1 = engLine1.slice(0, Math.min(engLine1.length, shownChars));
+        const s2 = shownChars > engLine1.length ? engLine2.slice(0, shownChars - engLine1.length) : "";
+
+        ctx.font = "700 40px " + FONT_SANS;
+        ctx.textAlign = "left";
+        ctx.fillStyle = PALETTE.white;
+        ctx.fillText(s1, cardX + 42, boxY + 132);
+        ctx.fillStyle = PALETTE.teal;
+        ctx.fillText(s2, cardX + 42, boxY + 194);
+
+        // Blinking cursor
+        const cursorBlink = Math.sin(timeSec * 7) > 0 ? 1 : 0.15;
+        const cursorTargetText = s2.length > 0 ? s2 : s1;
+        const cursorY = s2.length > 0 ? boxY + 172 : boxY + 110;
+        const cursorX = cardX + 46 + ctx.measureText(cursorTargetText).width;
+        ctx.globalAlpha *= cursorBlink;
+        fillRoundRect(cursorX, cursorY, 4, 42, 2, PALETTE.terracottaBright);
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // SCENE 4: FEATURE 3 — Private DNS Ad-Free Browsing (Emerald Shield)
+      // =========================================================================
+      function drawScene4(tl, timeSec) {
+        const lt = tl.localTime;
+        const enter = easeOutCubic(clamp01(lt / 0.45));
+        const exitT = easeInCubic(clamp01((lt - (tl.duration - 0.3)) / 0.3));
+
+        ctx.save();
+        ctx.globalAlpha = enter * (1 - exitT);
+
+        // Left Column: Header + Settings UI Card
+        const leftX = 110;
+        drawPill(leftX, 168, "FEATURE 03  //  PRIVACY & SPEED", PALETTE.emerald, "rgba(16,185,129,0.14)");
+
+        const hIn = easeOutExpo(clamp01((lt - 0.1) / 0.55));
+        ctx.save();
+        ctx.globalAlpha *= hIn;
+        ctx.font = "900 78px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Private DNS", leftX + (1 - hIn) * -40, 276);
+        ctx.restore();
+
+        // Android Settings Card Mockup
+        const setIn = easeOutBack(clamp01((lt - 0.35) / 0.6));
+        ctx.save();
+        ctx.globalAlpha *= clamp01(setIn);
+        const setY = 352 + (1 - setIn) * 30;
+        drawStudioCard(leftX, setY, 610, 320, 26, PALETTE.emerald, 0.3);
+
+        ctx.font = "700 17px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("SETTINGS  >  NETWORK & INTERNET", leftX + 34, setY + 42);
+
+        // Radio Options
+        const dnsActive = clamp01((lt - 1.2) / 0.5);
+        const opts = [
+          { label: "Off", selected: false },
+          { label: "Automatic", selected: dnsActive < 0.5 },
+          { label: "Private DNS provider hostname", selected: dnsActive >= 0.5 }
+        ];
+        opts.forEach((o, idx) => {
+          const oy = setY + 96 + idx * 54;
+          ctx.strokeStyle = o.selected ? PALETTE.emerald : PALETTE.dim;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(leftX + 48, oy, 12, 0, Math.PI * 2);
+          ctx.stroke();
+          if (o.selected) {
+            ctx.fillStyle = PALETTE.emerald;
+            ctx.beginPath();
+            ctx.arc(leftX + 48, oy, 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.font = o.selected ? "700 24px " + FONT_SANS : "500 23px " + FONT_SANS;
+          ctx.fillStyle = o.selected ? PALETTE.white : PALETTE.muted;
+          ctx.fillText(o.label, leftX + 78, oy + 1);
+        });
+
+        // Hostname Input Box
+        fillRoundRect(
+          leftX + 34,
+          setY + 240,
+          542,
+          54,
+          14,
+          "rgba(16, 185, 129, 0.12)",
+          dnsActive >= 0.5 ? PALETTE.emerald : "rgba(255,255,255,0.1)",
+          1.5
+        );
+        ctx.font = "700 22px " + FONT_MONO;
+        ctx.fillStyle = dnsActive >= 0.5 ? PALETTE.teal : PALETTE.dim;
+        ctx.fillText("dns.adguard-dns.com", leftX + 54, setY + 268);
+        ctx.restore();
+
+        // Bottom Metric Pills on Left
+        const metIn = easeOutCubic(clamp01((lt - 1.6) / 0.5));
+        ctx.save();
+        ctx.globalAlpha *= metIn;
+        drawStudioCard(leftX, 704, 290, 114, 20, PALETTE.emerald, 0.25);
+        ctx.font = "800 36px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.emerald;
+        ctx.textAlign = "left";
+        ctx.fillText("BLOCKED", leftX + 28, 748);
+        ctx.font = "600 18px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.fillText("Intrusive Ads & Trackers", leftX + 28, 788);
+
+        drawStudioCard(leftX + 320, 704, 290, 114, 20, PALETTE.teal, 0.25);
+        ctx.font = "800 36px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.teal;
+        ctx.fillText("2.1x FAST", leftX + 348, 748);
+        ctx.font = "600 18px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.muted;
+        ctx.fillText("Clean Encrypted Queries", leftX + 348, 788);
+        ctx.restore();
+
+        // Right Stage: Glowing Emerald Vector Shield + Deflected Pop-Up Boxes
+        const shieldX = 1140;
+        const shieldY = 490;
+        const shieldIn = easeOutBack(clamp01((lt - 0.5) / 0.7));
+
+        ctx.save();
+        // Forcefield Radar Arcs
+        for (let r = 0; r < 3; r++) {
+          const rp = (timeSec * 0.45 + r * 0.33) % 1;
+          ctx.strokeStyle = PALETTE.emerald;
+          ctx.lineWidth = 2.5;
+          ctx.globalAlpha = enter * (1 - exitT) * (1 - rp) * 0.55;
+          ctx.beginPath();
+          ctx.arc(shieldX, shieldY, 150 + rp * 190, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.stroke();
+        }
+
+        // Emerald Vector Shield Icon
+        ctx.globalAlpha = enter * (1 - exitT) * clamp01(shieldIn);
+        ctx.translate(shieldX, shieldY);
+        const sScale = (0.7 + 0.3 * shieldIn) * (1 + 0.025 * Math.sin(timeSec * 3));
+        ctx.scale(sScale, sScale);
+
+        ctx.shadowColor = PALETTE.emerald;
+        ctx.shadowBlur = 55;
+        const shGrad = ctx.createLinearGradient(0, -155, 0, 165);
+        shGrad.addColorStop(0, "#34D399");
+        shGrad.addColorStop(0.55, "#10B981");
+        shGrad.addColorStop(1, "#047857");
+
+        ctx.beginPath();
+        ctx.moveTo(0, -156);
+        ctx.lineTo(132, -106);
+        ctx.quadraticCurveTo(132, 46, 0, 164);
+        ctx.quadraticCurveTo(-132, 46, -132, -106);
+        ctx.closePath();
+        ctx.fillStyle = shGrad;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255,255,255,0.45)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Inner Shield Checkmark
+        ctx.strokeStyle = PALETTE.white;
+        ctx.lineWidth = 14;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(-46, 6);
+        ctx.lineTo(-10, 42);
+        ctx.lineTo(54, -34);
+        ctx.stroke();
+        ctx.restore();
+
+        // Floating Ad / Tracker Pop-Up Boxes Deflecting Off the Shield
+        const popups = [
+          { label: "POPUP AD", yOff: -210, phase: 0.0 },
+          { label: "TRACKER.JS", yOff: -75, phase: 0.25 },
+          { label: "SPAM BANNER", yOff: 70, phase: 0.50 },
+          { label: "REDIRECT", yOff: 205, phase: 0.75 }
+        ];
+        popups.forEach((pop, idx) => {
+          const cycle = (timeSec * 0.42 + pop.phase) % 1;
+          // Approaches from right (1840) to shield barrier (~1330), then bounces/fades
+          const hitPoint = 0.58;
+          let bx, by, rot, alpha, blocked;
+          if (cycle < hitPoint) {
+            const k = cycle / hitPoint;
+            bx = lerp(1840, 1345, easeOutCubic(k));
+            by = shieldY + pop.yOff + Math.sin(timeSec * 3 + idx) * 8;
+            rot = 0;
+            alpha = clamp01(k * 3);
+            blocked = false;
+          } else {
+            const k = (cycle - hitPoint) / (1 - hitPoint);
+            bx = lerp(1345, 1520, easeOutCubic(k));
+            by = shieldY + pop.yOff + (pop.yOff >= 0 ? 1 : -1) * k * 90;
+            rot = (pop.yOff >= 0 ? 1 : -1) * k * 0.35;
+            alpha = 1 - easeInCubic(k);
+            blocked = true;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = enter * (1 - exitT) * alpha;
+          ctx.translate(bx, by);
+          ctx.rotate(rot);
+
+          fillRoundRect(
+            -115,
+            -38,
+            230,
+            76,
+            16,
+            blocked ? "rgba(244, 63, 94, 0.22)" : "rgba(30, 41, 59, 0.94)",
+            blocked ? PALETTE.danger : "rgba(255,255,255,0.2)",
+            2
+          );
+
+          // Tiny window dots
+          ctx.fillStyle = blocked ? PALETTE.danger : PALETTE.terracotta;
+          ctx.beginPath();
+          ctx.arc(-90, -16, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = "800 18px " + FONT_MONO;
+          ctx.fillStyle = blocked ? "#FDA4AF" : PALETTE.white;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(blocked ? "BLOCKED" : pop.label, 0, 8);
+
+          if (blocked) {
+            // Crisp X deflection spark
+            ctx.strokeStyle = PALETTE.danger;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(-128, -14);
+            ctx.lineTo(-108, 6);
+            ctx.moveTo(-108, -14);
+            ctx.lineTo(-128, 6);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // SCENE 5: OUTRO CTA — Bold "NH DEVELOPER" + Animated Follow Pill
+      // =========================================================================
+      function drawScene5(tl, timeSec) {
+        const lt = tl.localTime;
+        const enter = easeOutCubic(clamp01(lt / 0.45));
+
+        ctx.save();
+        ctx.globalAlpha = enter;
+
+        // Center Geometric NH Monogram Emblem
+        const cx = W / 2;
+        const logoY = 264;
+        const logoIn = easeOutBack(clamp01(lt / 0.6));
+
+        ctx.save();
+        ctx.translate(cx, logoY);
+        ctx.scale(logoIn, logoIn);
+
+        // Dual spinning rings
+        ctx.rotate(timeSec * 0.6);
+        ctx.strokeStyle = PALETTE.terracotta;
+        ctx.lineWidth = 4;
+        ctx.setLineDash([70, 35]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 92, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(-timeSec * 1.1);
+        ctx.strokeStyle = PALETTE.teal;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([45, 30]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 76, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Monogram Badge Center
+        ctx.save();
+        ctx.translate(cx, logoY);
+        ctx.scale(logoIn, logoIn);
+        ctx.shadowColor = PALETTE.terracotta;
+        ctx.shadowBlur = 36;
+        fillRoundRect(-52, -52, 104, 104, 26, "#141B29", PALETTE.terracottaBright, 2.5);
+        ctx.shadowBlur = 0;
+        ctx.font = "900 46px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("NH", 0, 3);
+        ctx.restore();
+
+        // Giant Bold "NH DEVELOPER" Typography
+        const titleIn = easeOutExpo(clamp01((lt - 0.25) / 0.65));
+        ctx.save();
+        ctx.globalAlpha *= titleIn;
+        const ty = 430 + (1 - titleIn) * 32;
+        ctx.font = "900 112px " + FONT_SANS;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        // Metallic light sweep gradient across headline
+        const sweep = ((timeSec * 0.45) % 1.4) - 0.2;
+        const tGrad = ctx.createLinearGradient(cx - 480, ty, cx + 480, ty);
+        tGrad.addColorStop(0, PALETTE.white);
+        tGrad.addColorStop(clamp01(sweep - 0.08), PALETTE.white);
+        tGrad.addColorStop(clamp01(sweep), PALETTE.terracottaBright);
+        tGrad.addColorStop(clamp01(sweep + 0.08), PALETTE.teal);
+        tGrad.addColorStop(1, PALETTE.white);
+        ctx.fillStyle = tGrad;
+        ctx.fillText("NH DEVELOPER", cx, ty);
+        ctx.restore();
+
+        // Interactive Recap Question Card
+        const qIn = easeOutBack(clamp01((lt - 0.65) / 0.6));
+        ctx.save();
+        ctx.globalAlpha *= clamp01(qIn);
+        const qy = 524 + (1 - qIn) * 28;
+        drawStudioCard(cx - 460, qy, 920, 128, 24, PALETTE.teal, 0.3);
+        ctx.font = "700 30px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Which hidden feature is your favorite?", cx, qy + 44);
+        ctx.font = "700 18px " + FONT_MONO;
+        ctx.fillStyle = PALETTE.teal;
+        ctx.fillText("01 SPLIT SCREEN   •   02 LIVE CAPTION   •   03 PRIVATE DNS", cx, qy + 90);
+        ctx.restore();
+
+        // Animated Follow + Comment CTA Pill
+        const ctaIn = easeOutBack(clamp01((lt - 1.15) / 0.6));
+        const tapCycle = (lt - 2.0) % 2.8;
+        const tapSquish = tapCycle > 0 && tapCycle < 0.32 ? 1 - Math.sin((tapCycle / 0.32) * Math.PI) * 0.06 : 1;
+
+        ctx.save();
+        ctx.globalAlpha *= clamp01(ctaIn);
+        ctx.translate(cx, 756);
+        ctx.scale(ctaIn * tapSquish, ctaIn * tapSquish);
+
+        // Ripple ring on tap
+        if (tapCycle > 0.1 && tapCycle < 1.0) {
+          const rp = (tapCycle - 0.1) / 0.9;
+          ctx.strokeStyle = PALETTE.terracottaBright;
+          ctx.lineWidth = 3;
+          ctx.globalAlpha = clamp01(ctaIn) * (1 - rp) * 0.7;
+          roundRectPath(-270 - rp * 40, -48 - rp * 20, 540 + rp * 80, 96 + rp * 40, 48 + rp * 20);
+          ctx.stroke();
+          ctx.globalAlpha = clamp01(ctaIn);
+        }
+
+        ctx.shadowColor = PALETTE.terracotta;
+        ctx.shadowBlur = 42;
+        const btnGrad = ctx.createLinearGradient(-270, -48, 270, 48);
+        btnGrad.addColorStop(0, PALETTE.terracotta);
+        btnGrad.addColorStop(1, "#E05A36");
+        fillRoundRect(-270, -48, 540, 96, 48, btnGrad, "rgba(255,255,255,0.4)", 2);
+        ctx.shadowBlur = 0;
+
+        // Vector Bell / Plus Icon inside button
+        ctx.fillStyle = PALETTE.white;
+        ctx.beginPath();
+        ctx.arc(-196, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.terracotta;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-205, 0);
+        ctx.lineTo(-187, 0);
+        ctx.moveTo(-196, -9);
+        ctx.lineTo(-196, 9);
+        ctx.stroke();
+
+        ctx.font = "900 30px " + FONT_SANS;
+        ctx.fillStyle = PALETTE.white;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("COMMENT & FOLLOW", -152, 2);
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // Master Deterministic Renderer + Browser Auto-Play
+      // =========================================================================
+      function drawAt(timeSec) {
+        const tl = getTimeline(timeSec);
+        const sc = SCENE_DATA[tl.index];
+
+        ctx.clearRect(0, 0, W, H);
+        drawBackdrop(timeSec, sc.accent, tl.index);
+
+        if (tl.index === 0) drawScene1(tl, timeSec);
+        else if (tl.index === 1) drawScene2(tl, timeSec);
+        else if (tl.index === 2) drawScene3(tl, timeSec);
+        else if (tl.index === 3) drawScene4(tl, timeSec);
+        else drawScene5(tl, timeSec);
+
+        drawHUD(tl, timeSec);
+      }
+
+      let manualMode = false;
+      let rafId = null;
+
+      window.renderFrame = function (timeSec) {
+        manualMode = true;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        drawAt(Number(timeSec) || 0);
+      };
+
+      // Auto-play smoothly in a normal browser until window.renderFrame is called
+      let startMs = null;
+      function loop(nowMs) {
+        if (manualMode) return;
+        if (startMs === null) startMs = nowMs;
+        const durs = getDurations();
+        const total = durs.reduce((a, b) => a + b, 0);
+        const elapsed = ((nowMs - startMs) / 1000) % total;
+        drawAt(elapsed);
+        rafId = requestAnimationFrame(loop);
+      }
+
+      drawAt(0);
+      rafId = requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
